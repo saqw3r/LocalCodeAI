@@ -1,355 +1,71 @@
-# LocalCodeAI
+# LocalCodeAI README
 
-Plan for Building a VS Code AI Coding Assistant Extension with Local LLM Support
-1. Overview
-This extension aims to provide a Copilot-like experience within VS Code, leveraging local large language models via Ollama as the default backend, with the ability to switch to commercial APIs (OpenAI, Anthropic, etc.) when explicitly requested. It will feature a chat interface, inline code suggestions, code actions, and agentic capabilities such as file editing, terminal commands, and diagnostics integration—mirroring the tooling found in Cursor, Gemini in AntiGravity, and Claude Code.
+This is the README for your extension "LocalCodeAI". After writing up a brief description, we recommend including the following sections.
 
-2. Core Requirements
-Local-first: Use Ollama for inference, ensuring privacy and offline capability.
+## Features
 
-Optional commercial APIs: Provide a settings toggle to use OpenAI/Anthropic/etc. when better performance is needed.
+Describe specific features of your extension including screenshots of your extension in action. Image paths are relative to this README file.
 
-Rich VS Code integration: Utilize VS Code’s APIs for:
+For example if there is an image subfolder under your extension project workspace:
 
-Text editor interactions (insertions, replacements, selections)
+\!\[feature X\]\(images/feature-x.png\)
 
-Terminal access
+> Tip: Many popular extensions utilize animations. This is an excellent way to show off your extension! We recommend short, focused animations that are easy to follow.
 
-Diagnostics (problems panel)
+## Requirements
 
-File system operations
+If you have any requirements or dependencies, add a section describing those and how to install and configure them.
 
-Workspace management
+## Extension Settings
 
-Conversational UI: A dedicated side panel with chat history, markdown rendering, code blocks with copy/insert/apply actions.
+Include if your extension adds any VS Code settings through the `contributes.configuration` extension point.
 
-Agentic tools: Allow the model to execute commands, edit files, run tests, etc., with user confirmation.
+For example:
 
-Inline suggestions: Real-time completions as you type (similar to Copilot).
+This extension contributes the following settings:
 
-Code actions: Right-click menu options for refactoring, explaining, documenting, etc.
+* `myExtension.enable`: Enable/disable this extension.
+* `myExtension.thing`: Set to `blah` to do something.
 
-Customizability: Configurable model parameters (temperature, context length), API endpoints, and tool permissions.
+## Known Issues
 
-3. High-Level Architecture
+Calling out known issues can help limit users opening duplicate issues against your extension.
 
-3.1 Extension Structure (TypeScript)
+## Release Notes
 
-extension/
-├── src/
-│   ├── extension.ts                 # Activation entry point
-│   ├── providers/
-│   │   ├── chatViewProvider.ts      # Webview for chat UI
-│   │   ├── inlineCompletionProvider.ts # Inline suggestions (vscode.InlineCompletionItemProvider)
-│   │   └── codeActionProvider.ts    # Code actions
-│   ├── llm/
-│   │   ├── llmManager.ts            # Abstraction over backends (Ollama, OpenAI, etc.)
-│   │   ├── ollamaClient.ts
-│   │   ├── openAIClient.ts
-│   │   └── anthropicClient.ts
-│   ├── tools/
-│   │   ├── toolExecutor.ts          # Executes tools based on model responses
-│   │   ├── fileEditor.ts            # Read/write files, apply diffs
-│   │   ├── terminalExecutor.ts      # Run commands in terminal
-│   │   ├── diagnosticsReader.ts     # Get problems from workspace
-│   │   └── search.ts                # Code search (ripgrep or VS Code find)
-│   ├── context/
-│   │   ├── workspaceContext.ts      # Gathers relevant context (open files, selection, symbols)
-│   │   └── conversationHistory.ts   # Manages chat history
-│   └── utils/
-│       ├── config.ts                # Settings management
-│       └── logger.ts                # Logging
-├── media/                           # Webview assets (CSS, JS, icons)
-├── package.json
-├── tsconfig.json
-└── README.md
+Users appreciate release notes as you update your extension.
 
-3.2 Key Components
-3.2.1 LLM Manager (llmManager.ts)
+### 1.0.0
 
-Responsible for routing requests to the active backend.
+Initial release of ...
 
-Implements a common interface: sendMessage(messages: Message[], tools?: Tool[]) -> Promise<Response>.
+### 1.0.1
 
-Supports:
+Fixed issue #.
 
-Ollama: Uses @ollama/api or REST calls to local server (default http://localhost:11434). Handles streaming for chat.
+### 1.1.0
 
-OpenAI: Uses OpenAI SDK with user-provided API key.
+Added features X, Y, and Z.
 
-Anthropic: Uses Anthropic SDK.
+---
 
-Allows dynamic switching via settings.
+## Following extension guidelines
 
-3.2.2 Chat View Provider (chatViewProvider.ts)
+Ensure that you've read through the extensions guidelines and follow the best practices for creating your extension.
 
-Creates a webview panel (or tree view) for chat interaction.
+* [Extension Guidelines](https://code.visualstudio.com/api/references/extension-guidelines)
 
-Uses WebviewView for a sidebar view.
+## Working with Markdown
 
-Communicates with extension host via postMessage.
+You can author your README using Visual Studio Code. Here are some useful editor keyboard shortcuts:
 
-Renders Markdown with syntax highlighting (using highlight.js or VS Code’s built-in).
+* Split the editor (`Cmd+\` on macOS or `Ctrl+\` on Windows and Linux).
+* Toggle preview (`Shift+Cmd+V` on macOS or `Shift+Ctrl+V` on Windows and Linux).
+* Press `Ctrl+Space` (Windows, Linux, macOS) to see a list of Markdown snippets.
 
-Buttons for each code block: Insert at Cursor, Replace Selection, Copy, Apply Diff.
+## For more information
 
-Supports streaming responses from LLM (chunk by chunk).
+* [Visual Studio Code's Markdown Support](http://code.visualstudio.com/docs/languages/markdown)
+* [Markdown Syntax Reference](https://help.github.com/articles/markdown-basics/)
 
-Keeps conversation history and allows clearing/exporting.
-
-3.2.3 Inline Completion Provider (inlineCompletionProvider.ts)
-
-Implements vscode.InlineCompletionItemProvider.
-
-Triggers on typing (debounced) and requests completions from LLM with context (current file, cursor position, surrounding lines).
-
-Uses a lightweight prompt to generate single-line or multi-line suggestions.
-
-Displays suggestions as ghost text (like Copilot).
-
-3.2.4 Code Action Provider (codeActionProvider.ts)
-
-Provides quick fixes/refactors via vscode.CodeActionProvider.
-
-Actions: Explain code, Generate documentation, Write tests, Find bugs, etc.
-
-When selected, sends selected code and prompt to LLM and shows result in chat or as a diff.
-
-3.2.5 Tool Executor (toolExecutor.ts)
-
-Parses model responses for tool calls (e.g., <tool>edit_file</tool> or structured JSON).
-
-Implements a set of tools:
-
-read_file: Read content of a file.
-
-write_file: Write new content to a file (with user confirmation).
-
-edit_file: Apply a patch (using unified diff or search/replace).
-
-run_terminal: Execute a shell command in VS Code terminal.
-
-search_code: Use vscode.workspace.findFiles or ripgrep to find symbols/definitions.
-
-get_diagnostics: Retrieve problems for current file or workspace.
-
-All tool executions require user confirmation (via quick pick or inline buttons) to prevent unwanted actions.
-
-3.2.6 Workspace Context (workspaceContext.ts)
-
-Gathers context to include in prompts:
-
-Open editors and their visible ranges.
-
-Current selection.
-
-Symbols in current file (using VS Code’s document symbols).
-
-Relevant files based on user activity or references.
-
-Optionally, the entire workspace structure (for global tasks).
-
-3.2.7 Configuration (config.ts)
-
-Settings defined in package.json:
-
-codingAssistant.model: "ollama" | "openai" | "anthropic"
-
-codingAssistant.ollama.model: "codellama" | "llama3" | etc.
-
-codingAssistant.ollama.url: "http://localhost:11434"
-
-codingAssistant.openai.apiKey: (secure storage)
-
-codingAssistant.openai.model: "gpt-4"
-
-codingAssistant.anthropic.apiKey: (secure storage)
-
-codingAssistant.anthropic.model: "claude-3-opus"
-
-codingAssistant.tools.enabled: boolean
-
-codingAssistant.tools.requireConfirmation: boolean
-
-codingAssistant.inlineSuggestions.enabled: boolean
-
-4. Development Steps
-Phase 1: Foundation & Basic Chat
-Setup Extension Project
-
-Use yo code to scaffold a TypeScript extension.
-
-Configure package.json with activation events (onView:..., onLanguage).
-
-Set up build scripts (webpack for webview assets).
-
-Implement Ollama Client
-
-Create ollamaClient.ts that sends POST requests to /api/chat with streaming.
-
-Handle chunked responses and parse them into a unified format.
-
-Test with a local Ollama model.
-
-Build Chat Webview
-
-Create chatViewProvider that registers a WebviewView.
-
-Implement basic HTML/CSS for chat interface (input box, message list).
-
-Add message sending logic: user input -> LLM manager -> response displayed.
-
-Add Markdown Rendering
-
-Use marked + highlight.js or VS Code’s MarkdownString to render messages.
-
-Add copy/insert buttons to code blocks (via DOM manipulation or custom webview messaging).
-
-Configuration & Switching
-
-Add settings for model selection and API keys.
-
-Make LLM manager pick the right client based on settings.
-
-Phase 2: Inline Suggestions & Code Actions
-Inline Completion Provider
-
-Implement vscode.InlineCompletionItemProvider.
-
-On typing, gather context (current line, preceding lines, selection).
-
-Send prompt to LLM (e.g., "Complete the following code: ...").
-
-Render suggestion as ghost text.
-
-Code Actions
-
-Implement vscode.CodeActionProvider for specific commands.
-
-Register commands like codingAssistant.explainCode, codingAssistant.generateTest.
-
-When triggered, send selected code with appropriate prompt and display result in chat or as diff.
-
-Phase 3: Agentic Tools (Cursor/Claude-like)
-Define Tool Calling Format
-
-Choose a schema for tool calls (e.g., XML-like tags or JSON function calling).
-
-For Ollama, use a prompt that instructs the model to output structured tool calls. For OpenAI/Anthropic, use their native function calling.
-
-Implement Tool Executor
-
-Create toolExecutor.ts that parses model output and executes corresponding functions.
-
-Implement basic tools: read_file, write_file, edit_file, run_terminal, search_code, get_diagnostics.
-
-Use vscode.window.showQuickPick for confirmation dialogs.
-
-Integrate Tools with Chat
-
-When a model response contains a tool call, instead of displaying the raw response, execute the tool and feed the result back to the LLM.
-
-Show tool execution progress in chat (e.g., "Running ls -la...").
-
-Allow user to cancel or approve tool actions.
-
-File Editing
-
-For edit_file, implement a diff viewer to show changes before applying (using vscode.diff or custom webview).
-
-Apply edits via WorkspaceEdit.
-
-Terminal Integration
-
-Use vscode.window.createTerminal to run commands.
-
-Capture output and send back to LLM for further actions (if needed).
-
-Phase 4: Context Enhancement & Performance
-Workspace Context Gathering
-
-Implement workspaceContext.ts to collect relevant code context.
-
-Use vscode.workspace.textDocuments and vscode.window.activeTextEditor to get open files.
-
-For symbol search, use vscode.executeDocumentSymbolProvider.
-
-Cache results to avoid repeated expensive operations.
-
-Token Management
-
-Estimate token count (using gpt-tokenizer or similar) to fit context window.
-
-Implement truncation strategies (e.g., keep recent messages, drop old ones).
-
-Allow user to set max context length.
-
-Streaming in Chat
-
-Enhance chat to display streaming responses as they arrive.
-
-Use vscode.Webview's postMessage to send incremental updates.
-
-Phase 5: Testing, Polish, and Release
-Unit & Integration Tests
-
-Write tests for LLM clients (mock servers), tool executor, and context gathering.
-
-Use VS Code extension testing framework.
-
-Error Handling & Logging
-
-Gracefully handle network failures, model errors, and API key issues.
-
-Provide user-friendly error messages.
-
-Add logging for debugging.
-
-User Experience Enhancements
-
-Add keyboard shortcuts for common actions (Ctrl+Shift+I for inline suggestion, Ctrl+Shift+C for chat).
-
-Support slash commands (e.g., /explain, /fix) in chat input.
-
-Allow exporting conversation history.
-
-Documentation & Packaging
-
-Write comprehensive README with setup instructions, configuration, and usage examples.
-
-Package extension as .vsix and optionally publish to VS Code Marketplace.
-
-5. Considerations & Challenges
-Performance: Local models (Ollama) may be slower; consider streaming and background processing to avoid UI blocking.
-
-Context Window: Local models have limited context; must intelligently summarize or truncate.
-
-Tool Safety: Allowing model to execute terminal commands or edit files is powerful but risky. Always require user confirmation and clearly display what will be executed.
-
-Model Compatibility: Ensure prompts work across different models; use a neutral system message and function-calling emulation for models without native support.
-
-Privacy: Since local models run offline, user code never leaves the machine; commercial APIs will send code to third parties, so clearly indicate when that happens.
-
-VS Code API Limitations: Some APIs (like inline completions) may have restrictions; keep up with VS Code updates.
-
-6. Potential Extensions
-Voice input: Integrate with VS Code’s speech-to-text.
-
-Multi-file editing: Allow model to propose edits across multiple files with a unified diff.
-
-Workspace-wide indexing: Use ripgrep or language server to provide smarter context.
-
-Custom tools: Allow users to define their own tools via settings.
-
-7. Resources & References
-VS Code Extension API: https://code.visualstudio.com/api
-
-Ollama API: https://github.com/ollama/ollama/blob/main/docs/api.md
-
-OpenAI Function Calling: https://platform.openai.com/docs/guides/function-calling
-
-Anthropic Tool Use: https://docs.anthropic.com/claude/docs/tool-use
-
-Example extensions: Continue, CodeGPT, etc.
-
-This plan provides a roadmap for building a feature-rich AI coding assistant within VS Code, balancing local-first principles with optional commercial integrations. The modular architecture ensures maintainability and extensibility for future enhancements.
+**Enjoy!**

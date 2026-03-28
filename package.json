@@ -1,0 +1,252 @@
+{
+  "name": "LocalCodeAI",
+  "displayName": "LocalCodeAI",
+  "description": "AI coding assistant with local LLM support",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.110.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onView:localCodeAIChatView",
+    "onLanguage"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "localCodeAI",
+          "title": "LocalCodeAI",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "localCodeAI": [
+        {
+          "type": "webview",
+          "id": "localCodeAIChatView",
+          "name": "Chat",
+          "contextualTitle": "LocalCodeAI Chat"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "localCodeAI.openChat",
+        "title": "LocalCodeAI: Open Chat"
+      },
+      {
+        "command": "localCodeAI.clearConversation",
+        "title": "LocalCodeAI: Clear Conversation"
+      },
+      {
+        "command": "localCodeAI.explainCode",
+        "title": "LocalCodeAI: Explain Selection"
+      },
+      {
+        "command": "localCodeAI.generateDocs",
+        "title": "LocalCodeAI: Generate Documentation"
+      },
+      {
+        "command": "localCodeAI.generateTests",
+        "title": "LocalCodeAI: Generate Tests"
+      },
+      {
+        "command": "localCodeAI.findBugs",
+        "title": "LocalCodeAI: Find Bugs in Selection"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "localCodeAI.openChat",
+        "key": "ctrl+shift+c",
+        "mac": "cmd+shift+c"
+      }
+    ],
+    "configuration": {
+      "title": "Coding Assistant",
+      "properties": {
+        "localCodeAI.model": {
+          "type": "string",
+          "enum": [
+            "ollama",
+            "openai",
+            "anthropic",
+            "xai",
+            "google",
+            "openrouter",
+            "copilot"
+          ],
+          "default": "ollama",
+          "markdownDescription": "Inference backend. **copilot** uses VS Code’s Language Model API (GitHub Copilot); requires the Copilot extension and sign-in. **xai** / **openrouter** use OpenAI-compatible HTTP APIs."
+        },
+        "localCodeAI.ollama.url": {
+          "type": "string",
+          "default": "http://localhost:11434",
+          "description": "Base URL for the Ollama server."
+        },
+        "localCodeAI.ollama.model": {
+          "type": "string",
+          "default": "gemma3:4b",
+          "markdownDescription": "Model name on your Ollama server. On send, the extension calls `GET /v1/models` (OpenAI-compatible, like Python `llm_provider.py`) and falls back to `GET /api/tags` so errors list **available** names. Run `ollama pull gemma3:4b` if missing."
+        },
+        "localCodeAI.openai.apiKey": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "OpenAI API key. This is stored securely using VS Code's secret storage.",
+          "order": 1
+        },
+        "localCodeAI.openai.model": {
+          "type": "string",
+          "default": "gpt-4",
+          "description": "Model name for OpenAI (e.g., gpt-4, gpt-3.5-turbo)."
+        },
+        "localCodeAI.anthropic.apiKey": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Anthropic API key. This is stored securely using VS Code's secret storage.",
+          "order": 1
+        },
+        "localCodeAI.anthropic.model": {
+          "type": "string",
+          "default": "claude-3-opus-20240229",
+          "description": "Model name for Anthropic (e.g., claude-3-opus-20240229, claude-3-sonnet-20240229)."
+        },
+        "localCodeAI.xai.apiKey": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "xAI API key (optional if stored via Secret Storage prompt). Used with the OpenAI-compatible endpoint at `xai.baseUrl`."
+        },
+        "localCodeAI.xai.baseUrl": {
+          "type": "string",
+          "default": "https://api.x.ai/v1",
+          "description": "xAI OpenAI-compatible API base URL."
+        },
+        "localCodeAI.xai.model": {
+          "type": "string",
+          "default": "grok-2-latest",
+          "description": "xAI model id (e.g., grok-2-latest)."
+        },
+        "localCodeAI.google.apiKey": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Google AI (Gemini) API key from Google AI Studio / Cloud."
+        },
+        "localCodeAI.google.model": {
+          "type": "string",
+          "default": "gemini-2.0-flash",
+          "description": "Gemini model id (e.g., gemini-2.0-flash, gemini-1.5-pro)."
+        },
+        "localCodeAI.openrouter.apiKey": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "OpenRouter API key. Uses the OpenAI-compatible API; see https://openrouter.ai/docs"
+        },
+        "localCodeAI.openrouter.baseUrl": {
+          "type": "string",
+          "default": "https://openrouter.ai/api/v1",
+          "description": "OpenRouter API base URL."
+        },
+        "localCodeAI.openrouter.model": {
+          "type": "string",
+          "default": "openai/gpt-4o",
+          "description": "OpenRouter model slug (e.g., openai/gpt-4o, anthropic/claude-3.5-sonnet)."
+        },
+        "localCodeAI.openrouter.httpReferer": {
+          "type": "string",
+          "default": "https://github.com/localcodeai/vscode",
+          "description": "HTTP-Referer header (recommended by OpenRouter for rankings)."
+        },
+        "localCodeAI.openrouter.xTitle": {
+          "type": "string",
+          "default": "LocalCodeAI",
+          "description": "X-Title header sent to OpenRouter (app name)."
+        },
+        "localCodeAI.copilot.vendor": {
+          "type": "string",
+          "default": "copilot",
+          "description": "vscode.lm selector: vendor (typically copilot for GitHub Copilot)."
+        },
+        "localCodeAI.copilot.family": {
+          "type": "string",
+          "default": "",
+          "description": "Optional vscode.lm selector: model family (e.g., gpt-4, gpt-4o). Leave empty to use the first available Copilot model."
+        },
+        "localCodeAI.copilot.id": {
+          "type": "string",
+          "default": "",
+          "description": "Optional exact LanguageModelChat.id to pin a specific Copilot model."
+        },
+        "localCodeAI.copilot.version": {
+          "type": "string",
+          "default": "",
+          "description": "Optional vscode.lm selector: model version string."
+        },
+        "localCodeAI.tools.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable agentic tools (file editing, terminal commands, etc.)."
+        },
+        "localCodeAI.tools.requireConfirmation": {
+          "type": "boolean",
+          "default": true,
+          "description": "Require user confirmation before executing tools."
+        },
+        "localCodeAI.inlineSuggestions.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable inline code suggestions as you type."
+        },
+        "localCodeAI.temperature": {
+          "type": "number",
+          "default": 0.2,
+          "minimum": 0,
+          "maximum": 2,
+          "description": "Sampling temperature for the model."
+        },
+        "localCodeAI.maxTokens": {
+          "type": "number",
+          "default": 4096,
+          "minimum": 256,
+          "description": "Maximum tokens to generate per response (where supported)."
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "punycode": "^2.3.1",
+    "@anthropic-ai/sdk": "^0.39.0",
+    "@google/generative-ai": "^0.21.0",
+    "dompurify": "^3.2.4",
+    "marked": "^15.0.7",
+    "openai": "^4.85.0"
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run package",
+    "compile": "webpack",
+    "watch": "webpack --watch",
+    "package": "webpack --mode production --devtool hidden-source-map",
+    "compile-tests": "tsc -p . --outDir out",
+    "watch-tests": "tsc -p . -w --outDir out",
+    "pretest": "npm run compile-tests && npm run compile && npm run lint",
+    "lint": "eslint src",
+    "test": "vscode-test"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.110.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "22.x",
+    "typescript-eslint": "^8.56.1",
+    "eslint": "^9.39.3",
+    "typescript": "^5.9.3",
+    "ts-loader": "^9.5.4",
+    "webpack": "^5.105.3",
+    "webpack-cli": "^6.0.1",
+    "@vscode/test-cli": "^0.0.12",
+    "@vscode/test-electron": "^2.5.2"
+  }
+}

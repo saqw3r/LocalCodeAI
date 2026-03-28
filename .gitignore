@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+out/
+
+# Packaged extension
+*.vsix
+
+# VS Code
+.vscode
+
+# VS Code test runner (downloaded VS Code + user data)
+.vscode-test/
+
+# Logs and caches
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+.eslintcache
+
+# Test / coverage
+coverage/
+.nyc_output/
+
+# Environment and secrets (local overrides)
+.env
+.env.*
+!.env.example
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor (optional local state; keep shared .vscode if you use it)
+*.swp
+*.swo
+*~
