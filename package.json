@@ -79,6 +79,7 @@
             "xai",
             "google",
             "openrouter",
+            "ollama-cloud",
             "copilot"
           ],
           "default": "ollama",
@@ -165,6 +166,21 @@
           "type": "string",
           "default": "LocalCodeAI",
           "description": "X-Title header sent to OpenRouter (app name)."
+        },
+        "localCodeAI.ollama-cloud.apiKey": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Ollama Cloud / OpenAI-compatible local/remote endpoint API key."
+        },
+        "localCodeAI.ollama-cloud.baseUrl": {
+          "type": "string",
+          "default": "https://api.ollama.cloud/v1",
+          "description": "Ollama Cloud API base URL."
+        },
+        "localCodeAI.ollama-cloud.model": {
+          "type": "string",
+          "default": "llama3",
+          "description": "Ollama cloud model id."
         },
         "localCodeAI.copilot.vendor": {
           "type": "string",

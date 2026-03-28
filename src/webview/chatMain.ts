@@ -153,6 +153,14 @@ window.addEventListener('message', (event) => {
 				log.scrollTop = log.scrollHeight;
 			}
 			break;
+		case 'updateModelInfo':
+			if (typeof data.name === 'string' && typeof data.icon === 'string') {
+				const nameEl = document.getElementById('model-name');
+				const iconEl = document.getElementById('model-icon');
+				if (nameEl) { nameEl.textContent = data.name; }
+				if (iconEl) { iconEl.textContent = data.icon; }
+			}
+			break;
 		default:
 			break;
 	}
@@ -183,3 +191,8 @@ input.addEventListener('keydown', (e) => {
 		send();
 	}
 });
+
+document.getElementById('model-selector')?.addEventListener('click', () => vscode.postMessage({ type: 'changeModel' }));
+
+// Signal that the webview is ready to receive messages
+vscode.postMessage({ type: 'ready' });

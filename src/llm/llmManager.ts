@@ -61,6 +61,16 @@ export class LlmManager {
 				}
 				return new GeminiClient(key, cfg.google.model);
 			}
+			case 'ollama-cloud': {
+				const key = cfg['ollama-cloud'].apiKey;
+				if (!key) {
+					throw new Error('Ollama Cloud API key is not configured.');
+				}
+				const base = cfg['ollama-cloud'].baseUrl.replace(/\/$/, '');
+				return new OpenAIClient(key, cfg['ollama-cloud'].model, {
+					baseURL: `${base}`,
+				});
+			}
 			case 'copilot': {
 				const sel: vscode.LanguageModelChatSelector = {};
 				if (cfg.copilot.vendor) {

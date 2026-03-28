@@ -5,6 +5,7 @@ import { WorkspaceContext } from '../context/workspaceContext';
 import { ToolExecutor } from '../tools/toolExecutor';
 import { ConfigManager } from '../utils/config';
 import { Logger } from '../utils/logger';
+import { listOllamaModels } from '../llm/ollamaModels';
 import type { ChatMessage } from '../llm/types';
 
 function buildSystemPrompt(toolsEnabled: boolean): string {
@@ -46,7 +47,11 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 		private readonly workspaceContext: WorkspaceContext,
 		private readonly tools: ToolExecutor,
 		private readonly configManager: ConfigManager,
-	) {}
+	) {
+		this.configManager.onDidChangeConfiguration(() => {
+			this.sendModelInfo();
+		});
+	}
 
 	refreshSystemPrompt(): void {
 		const toolsEnabled = this.configManager.toolsEnabled;
@@ -55,6 +60,33 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 
 	clearView(): void {
 		this.view?.webview.postMessage({ type: 'reset' });
+	}
+
+	private async sendModelInfo(): Promise<void> {
+		if (!this.view) {
+			return;
+		}
+		const cfg = await this.configManager.getAllConfig();
+		let modelName = 'Unknown';
+		let icon = '🧠';
+		
+		switch (cfg.model) {
+			case 'ollama': modelName = `Ollama (${cfg.ollama.model})`; icon = '🦙'; break;
+			case 'openai': modelName = `OpenAI (${cfg.openai.model})`; icon = '🟢'; break;
+			case 'anthropic': modelName = `Anthropic (${cfg.anthropic.model})`; icon = '🟠'; break;
+			case 'xai': modelName = `xAI (${cfg.xai.model})`; icon = '✖️'; break;
+			case 'google': modelName = `Google (${cfg.google.model})`; icon = '🔵'; break;
+			case 'openrouter': modelName = `OpenRouter (${cfg.openrouter.model})`; icon = '🌐'; break;
+			case 'ollama-cloud': modelName = `Ollama Cloud (${cfg['ollama-cloud'].model})`; icon = '☁️'; break;
+			case 'copilot': modelName = `Copilot (${cfg.copilot.family || cfg.copilot.vendor})`; icon = '🤖'; break;
+		}
+
+		this.view.webview.postMessage({
+			type: 'updateModelInfo',
+			provider: cfg.model,
+			name: modelName,
+			icon,
+		});
 	}
 
 	async postUserPrompt(text: string): Promise<void> {
@@ -83,6 +115,8 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 		};
 		webviewView.webview.html = this.getHtml(webviewView.webview);
 		Logger.log('Chat webview HTML assigned (scripts from dist/chatMain.js).');
+
+		this.sendModelInfo();
 
 		webviewView.webview.onDidReceiveMessage(async (msg) => {
 			try {
@@ -117,6 +151,10 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 						}
 						eb.replace(editor.selection, msg.code);
 					});
+				} else if (msg?.type === 'changeModel') {
+					await this.handleChangeModel();
+				} else if (msg?.type === 'ready') {
+					this.sendModelInfo();
 				}
 			} catch (e) {
 				Logger.error('Chat webview message failed', e);
@@ -126,6 +164,72 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 				});
 			}
 		});
+	}
+
+	private async handleChangeModel(): Promise<void> {
+		const providers = [
+			{ label: '$(server) Ollama Local', value: 'ollama' },
+			{ label: '$(cloud) Ollama Cloud', value: 'ollama-cloud' },
+			{ label: '$(globe) OpenAI', value: 'openai' },
+			{ label: '$(globe) Anthropic', value: 'anthropic' },
+			{ label: '$(globe) Google Gemini', value: 'google' },
+			{ label: '$(globe) xAI', value: 'xai' },
+			{ label: '$(globe) OpenRouter', value: 'openrouter' },
+			{ label: '$(hubot) GitHub Copilot', value: 'copilot' }
+		];
+
+		const providerSelection = await vscode.window.showQuickPick(providers, {
+			placeHolder: 'Select LLM Provider'
+		});
+
+		if (!providerSelection) { return; }
+
+		const provider = providerSelection.value;
+		let modelSelection: string | undefined;
+
+		const config = vscode.workspace.getConfiguration('localCodeAI');
+		await config.update('model', provider, vscode.ConfigurationTarget.Global);
+
+		if (provider === 'ollama') {
+			try {
+				const currentUrl = await this.configManager.ollamaUrl;
+				const models = await listOllamaModels(currentUrl);
+				if (models.names.length > 0) {
+					modelSelection = await vscode.window.showQuickPick(models.names, {
+						placeHolder: 'Select Ollama Model'
+					});
+					if (modelSelection) {
+						await config.update('ollama.model', modelSelection, vscode.ConfigurationTarget.Global);
+					}
+				} else {
+					vscode.window.showInformationMessage('No local Ollama models found.');
+				}
+			} catch (e) {
+				vscode.window.showErrorMessage('Failed to list Ollama models. Is Ollama running?');
+			}
+		} else {
+			const needsKey = provider === 'openai' ? 'openai'
+				: provider === 'anthropic' ? 'anthropic'
+				: provider === 'xai' ? 'xai'
+				: provider === 'google' ? 'google'
+				: provider === 'openrouter' ? 'openrouter'
+				: provider === 'ollama-cloud' ? 'ollama-cloud' : null;
+
+			if (needsKey) {
+				const ok = await this.configManager.promptForAPIKey(needsKey as any);
+				if (ok) {
+					modelSelection = await vscode.window.showInputBox({
+						prompt: `Enter ${providerSelection.label} model name`,
+						value: (await this.configManager.getAllConfig() as any)[needsKey]?.model as string
+					});
+					if (modelSelection) {
+						await config.update(`${provider}.model`, modelSelection, vscode.ConfigurationTarget.Global);
+					}
+				}
+			} else if (provider === 'copilot') {
+				// No need to configure models manually for now, just switch provider.
+			}
+		}
 	}
 
 	private async handleUserMessage(userText: string): Promise<void> {
@@ -251,9 +355,15 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   button.secondary { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
   pre { overflow-x: auto; padding: 8px; border-radius: 6px; background: var(--vscode-textCodeBlock-background); }
   code { font-family: var(--vscode-editor-font-family); }
+  #model-selector { cursor: pointer; display: flex; align-items: center; gap: 8px; font-weight: bold; font-size: 0.9em; padding-bottom: 8px; border-bottom: 1px solid var(--vscode-panel-border); margin-bottom: 8px; opacity: 0.8; transition: opacity 0.2s; }
+  #model-selector:hover { opacity: 1; }
 </style>
 </head>
 <body>
+  <div id="model-selector">
+    <span id="model-icon">🧠</span>
+    <span id="model-name">Loading Provider...</span>
+  </div>
   <div id="log"></div>
   <div id="composer">
     <textarea id="input" placeholder="Message (Shift+Enter for newline). /explain pastes context."></textarea>

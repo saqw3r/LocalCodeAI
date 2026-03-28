@@ -7,6 +7,7 @@ export type ModelProvider =
 	| 'xai'
 	| 'google'
 	| 'openrouter'
+	| 'ollama-cloud'
 	| 'copilot';
 
 export interface Config {
@@ -39,6 +40,11 @@ export interface Config {
 		httpReferer: string;
 		xTitle: string;
 	};
+	'ollama-cloud': {
+		apiKey?: string;
+		model: string;
+		baseUrl: string;
+	};
 	copilot: {
 		vendor: string;
 		family: string;
@@ -58,7 +64,7 @@ export interface Config {
 
 const CONFIG_SECTION = 'localCodeAI';
 
-export type ApiKeyProviderId = 'openai' | 'anthropic' | 'xai' | 'google' | 'openrouter';
+export type ApiKeyProviderId = 'openai' | 'anthropic' | 'xai' | 'google' | 'openrouter' | 'ollama-cloud';
 
 export class ConfigManager {
 	private static readonly SECRET_KEYS = {
@@ -67,6 +73,7 @@ export class ConfigManager {
 		xai: 'localCodeAI.secret.xaiApiKey',
 		google: 'localCodeAI.secret.googleApiKey',
 		openrouter: 'localCodeAI.secret.openrouterApiKey',
+		'ollama-cloud': 'localCodeAI.secret.ollamaCloudApiKey',
 	};
 
 	private context: vscode.ExtensionContext;
@@ -135,6 +142,14 @@ export class ConfigManager {
 
 	get openrouterXTitle(): string {
 		return this.workspaceConfig.get<string>('openrouter.xTitle', 'LocalCodeAI');
+	}
+
+	get ollamaCloudModel(): string {
+		return this.workspaceConfig.get<string>('ollama-cloud.model', 'llama3');
+	}
+
+	get ollamaCloudBaseUrl(): string {
+		return this.workspaceConfig.get<string>('ollama-cloud.baseUrl', 'https://api.ollama.cloud/v1');
 	}
 
 	get copilotVendor(): string {
@@ -222,6 +237,17 @@ export class ConfigManager {
 		await this.context.secrets.store(ConfigManager.SECRET_KEYS.openrouter, key);
 	}
 
+	async getOllamaCloudKey(): Promise<string | undefined> {
+		return this.getKeyWithSettingFallback(
+			ConfigManager.SECRET_KEYS['ollama-cloud'],
+			'ollama-cloud.apiKey',
+		);
+	}
+
+	async setOllamaCloudKey(key: string): Promise<void> {
+		await this.context.secrets.store(ConfigManager.SECRET_KEYS['ollama-cloud'], key);
+	}
+
 	private async getKeyWithSettingFallback(
 		secretKey: string,
 		settingSuffix: string,
@@ -265,6 +291,11 @@ export class ConfigManager {
 				httpReferer: this.openrouterHttpReferer,
 				xTitle: this.openrouterXTitle,
 			},
+			'ollama-cloud': {
+				apiKey: await this.getOllamaCloudKey(),
+				model: this.ollamaCloudModel,
+				baseUrl: this.ollamaCloudBaseUrl,
+			},
 			copilot: {
 				vendor: this.copilotVendor,
 				family: this.copilotFamily,
@@ -293,7 +324,9 @@ export class ConfigManager {
 						? await this.getXaiKey()
 						: provider === 'google'
 							? await this.getGoogleKey()
-							: await this.getOpenrouterKey();
+							: provider === 'openrouter'
+								? await this.getOpenrouterKey()
+								: await this.getOllamaCloudKey();
 
 		if (current) {
 			return true;
@@ -308,7 +341,9 @@ export class ConfigManager {
 						? { label: 'xAI', setter: this.setXaiKey.bind(this) }
 						: provider === 'google'
 							? { label: 'Google AI (Gemini)', setter: this.setGoogleKey.bind(this) }
-							: { label: 'OpenRouter', setter: this.setOpenrouterKey.bind(this) };
+							: provider === 'openrouter'
+								? { label: 'OpenRouter', setter: this.setOpenrouterKey.bind(this) }
+								: { label: 'Ollama Cloud', setter: this.setOllamaCloudKey.bind(this) };
 
 		const result = await vscode.window.showInputBox({
 			title: `Enter your ${label} API key`,
